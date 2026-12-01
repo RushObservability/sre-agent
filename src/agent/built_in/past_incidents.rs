@@ -76,7 +76,7 @@ impl Tool for SearchPastIncidents {
 
         // Highest overlap first; ties broken by recency (list is already recency-ordered,
         // and a stable sort preserves that for equal scores).
-        scored.sort_by(|a, b| b.0.cmp(&a.0));
+        scored.sort_by_key(|incident| std::cmp::Reverse(incident.0));
         scored.truncate(limit);
 
         if scored.is_empty() {

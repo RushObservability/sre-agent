@@ -830,22 +830,21 @@ fn format_generic(data: &Value, out: &mut String) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use k8s_openapi::apimachinery::pkg::apis::meta::v1::Time;
 
     fn meta_created_secs_ago(secs: i64) -> kube::api::ObjectMeta {
-        let created = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(secs);
+        let created_secs = jiff::Timestamp::now().as_second() - secs;
+        let created = k8s_openapi::jiff::Timestamp::from_second(created_secs)
+            .expect("valid Kubernetes timestamp");
         kube::api::ObjectMeta {
-            creation_timestamp: Some(k8s_openapi::apimachinery::pkg::apis::meta::v1::Time(
-                created,
-            )),
+            creation_timestamp: Some(Time(created)),
             ..Default::default()
         }
     }
 
     #[test]
     fn extract_age_buckets_by_largest_unit() {
-        // Values sit well inside their bucket, so the assertion cannot flake on
-        // the second of slack that RFC3339 truncation can introduce.
-        for (ago_secs, expected) in [(600_i64, "10m"), (7_200, "2h"), (172_800, "2d")] {
+        for (ago_secs, expected) in [(600, "10m"), (7_200, "2h"), (172_800, "2d")] {
             assert_eq!(
                 extract_age(&meta_created_secs_ago(ago_secs)),
                 expected,

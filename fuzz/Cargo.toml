@@ -8,7 +8,7 @@ publish = false
 cargo-fuzz = true
 
 [dependencies]
-jiff = "0.2"
+jiff = "1.0"
 libfuzzer-sys = "0.4"
 
 [[bin]]

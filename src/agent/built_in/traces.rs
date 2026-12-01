@@ -247,7 +247,7 @@ impl Tool for QueryTraces {
             })
             .collect::<Vec<_>>();
         if order_by == "duration" {
-            rows.sort_by(|a, b| b.duration_ns.cmp(&a.duration_ns));
+            rows.sort_by_key(|row| std::cmp::Reverse(row.duration_ns));
         }
         rows.truncate(limit as usize);
 
@@ -298,7 +298,7 @@ impl Tool for QueryTraces {
         if !path_counts.is_empty() {
             out.push_str("\nTop paths:\n");
             let mut sorted: Vec<_> = path_counts.into_iter().collect();
-            sorted.sort_by(|a, b| b.1.cmp(&a.1));
+            sorted.sort_by_key(|service| std::cmp::Reverse(service.1));
             for (path, count) in sorted.iter().take(10) {
                 out.push_str(&format!("  {path}: {count} spans\n"));
             }

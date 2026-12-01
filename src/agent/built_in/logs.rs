@@ -282,7 +282,7 @@ impl Tool for SearchLogs {
 
         // Show top patterns
         let mut sorted_patterns: Vec<_> = pattern_counts.into_iter().collect();
-        sorted_patterns.sort_by(|a, b| b.1.cmp(&a.1));
+        sorted_patterns.sort_by_key(|pattern| std::cmp::Reverse(pattern.1));
         if sorted_patterns.len() > 1 {
             out.push_str("\nTop message patterns:\n");
             for (pattern, count) in sorted_patterns.iter().take(10) {

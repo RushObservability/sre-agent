@@ -339,7 +339,7 @@ fn median_tool_calls(results: &[CaseResult]) -> f64 {
     let mut values: Vec<u32> = results.iter().map(|r| r.tool_calls).collect();
     values.sort_unstable();
     let mid = values.len() / 2;
-    if values.len() % 2 == 0 {
+    if values.len().is_multiple_of(2) {
         (values[mid - 1] as f64 + values[mid] as f64) / 2.0
     } else {
         values[mid] as f64
@@ -876,7 +876,7 @@ fn ledger_ranked_services(report: &str, vocabulary: &[String]) -> Vec<String> {
     }
 
     // Stable sort: highest (status_weight, confidence) first. Refuted rows sink.
-    rows.sort_by(|a, b| (b.status, b.conf).cmp(&(a.status, a.conf)));
+    rows.sort_by_key(|row| std::cmp::Reverse((row.status, row.conf)));
 
     let mut out = Vec::new();
     let mut seen = std::collections::HashSet::new();

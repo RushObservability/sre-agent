@@ -412,7 +412,7 @@ fn aggregate(results: &[ReplayCaseResult]) -> ReplayMetrics {
     calls.sort_unstable();
     let median_tool_calls = if calls.is_empty() {
         0.0
-    } else if calls.len() % 2 == 0 {
+    } else if calls.len().is_multiple_of(2) {
         (calls[calls.len() / 2 - 1] as f64 + calls[calls.len() / 2] as f64) / 2.0
     } else {
         calls[calls.len() / 2] as f64

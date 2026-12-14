@@ -29,7 +29,7 @@ futures-util = "0.3"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # YAML for the eval harness case files (src/bin/sre_evals.rs).
-serde-saphyr = "2.2.0"
+serde-saphyr = "3.0.0"
 
 # Kubernetes client (for argocd + kube tools)
 kube = { version = "5.2.0", default-features = false, features = ["client", "runtime", "derive", "rustls-tls", "ring"] }

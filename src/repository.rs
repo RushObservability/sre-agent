@@ -556,6 +556,25 @@ mod tests {
     use flate2::write::GzEncoder;
 
     #[test]
+    fn app_jwt_signs_with_the_github_app_key() {
+        use jsonwebtoken::{DecodingKey, Validation, decode};
+
+        let key = rcgen::KeyPair::generate_for(&rcgen::PKCS_RSA_SHA256).unwrap();
+        let config = GitHubAppConfig {
+            app_id: "12345".into(),
+            private_key_pem: Arc::new(key.serialize_pem().into_bytes()),
+            api_base: String::new(),
+            cache_dir: PathBuf::new(),
+            repository_policy: HashMap::new(),
+        };
+        let token = config.app_jwt().unwrap();
+        let public_key = DecodingKey::from_rsa_pem(key.public_key_pem().as_bytes()).unwrap();
+        let validation = Validation::new(Algorithm::RS256);
+        let jwt = decode::<serde_json::Value>(&token, &public_key, &validation).unwrap();
+        assert_eq!(jwt.claims["iss"], config.app_id);
+    }
+
+    #[test]
     fn repository_parser_accepts_owner_name_and_url() {
         assert_eq!(
             parse_repository("acme/api").unwrap(),

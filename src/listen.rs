@@ -26,7 +26,7 @@ pub fn address_from_env() -> Result<SocketAddr, String> {
 
 /// Read a variable, and report a value that is not UTF-8 instead of ignoring it.
 /// A blank value is the same as no value.
-fn env_value(name: &str) -> Result<Option<String>, String> {
+pub(crate) fn env_value(name: &str) -> Result<Option<String>, String> {
     match std::env::var(name) {
         Ok(value) => Ok(Some(value.trim().to_string()).filter(|value| !value.is_empty())),
         Err(std::env::VarError::NotPresent) => Ok(None),

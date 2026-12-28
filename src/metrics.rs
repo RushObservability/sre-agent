@@ -88,6 +88,7 @@ pub struct AgentMetrics {
     tool_empty_results: AtomicU64,
     sse_streams_in_flight: AtomicI64,
     sse_streams_closed: AtomicU64,
+    tls_certificate_reload_errors: AtomicU64,
     readiness: AtomicI64,
     investigation_duration: Mutex<Histogram>,
     investigation_queue_wait: Mutex<Histogram>,
@@ -349,6 +350,11 @@ impl AgentMetrics {
         self.sse_streams_in_flight.fetch_sub(1, Ordering::Relaxed);
     }
 
+    pub fn tls_certificate_reload_failed(&self) {
+        self.tls_certificate_reload_errors
+            .fetch_add(1, Ordering::Relaxed);
+    }
+
     pub fn observe_cancellation_latency(&self, duration: Duration) {
         self.observe(&self.cancellation_latency, duration);
     }
@@ -594,6 +600,12 @@ impl AgentMetrics {
             "sre_agent_sse_streams_closed_total",
             "SSE streams closed.",
             self.sse_streams_closed.load(Ordering::Relaxed),
+        );
+        counter(
+            &mut output,
+            "sre_agent_tls_certificate_reload_errors_total",
+            "Failed attempts to reload the TLS certificate and key files.",
+            self.tls_certificate_reload_errors.load(Ordering::Relaxed),
         );
         gauge(
             &mut output,

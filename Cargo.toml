@@ -24,6 +24,10 @@ tokio = { version = "1", features = ["full"] }
 libc = "0.2"
 # Sets IPV6_V6ONLY on the listener (src/listen.rs); tokio has no API for it.
 socket2 = "0.6"
+# TLS for the listener (src/tls.rs). Use the `rustls` that this crate exports.
+# Enable only the aws-lc-rs provider here and in `kube`, as reqwest does: with two
+# providers `rustls` has no default and the Kubernetes client panics.
+tokio-rustls = { version = "0.26", default-features = false, features = ["aws_lc_rs", "tls12"] }
 tokio-stream = "0.1"
 futures-util = "0.3"
 
@@ -67,6 +71,8 @@ regex = "1"
 # HTTP oneshot tests: drive the production axum Router without a socket.
 tower = { version = "0.5", features = ["util"] }
 http-body-util = "0.1"
+# Certificates for the TLS tests.
+rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem"] }
 
 [profile.release]
 lto = true

@@ -59,6 +59,26 @@ support, `::` accepts IPv4 clients only and the agent logs a warning. With
 IPv4 and IPv6 interfaces of the host, so set a narrower address or check the
 firewall rules for both families.
 
+## HTTPS
+
+The agent serves HTTP by default. In production, query-api calls the agent only
+over HTTPS. To serve HTTPS on the same address and port, set both variables:
+
+| Variable | Value |
+|---|---|
+| `SRE_AGENT_TLS_CERT_FILE` | path of the PEM certificate, followed by its intermediate certificates |
+| `SRE_AGENT_TLS_KEY_FILE` | path of the unencrypted PEM private key |
+
+If only one variable is set, or a file is invalid, startup stops. query-api must
+trust the issuer, and the certificate must contain the host name from
+`SRE_AGENT_URL`. In Kubernetes, user 65532 must be able to read the key, and
+probes need `scheme: HTTPS`.
+
+The agent reads the files again every 10 seconds, so a renewed certificate needs
+no restart. Kubernetes never updates files that a `subPath` volume mounts. If the
+new files are invalid, the agent keeps the current certificate, logs a warning,
+and increments `sre_agent_tls_certificate_reload_errors_total`.
+
 ## Investigation tools
 
 - Compare an incident with a baseline, trace slow requests to a downstream service, or check a recent deploy. [Using the agent](https://rushobservability.com/docs/agent-usage)

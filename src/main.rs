@@ -41,6 +41,9 @@ async fn main() -> anyhow::Result<()> {
         })?;
     let listen_address = sre_agent::listen::address_from_env()
         .map_err(|error| anyhow::anyhow!("invalid listen configuration: {error}"))?;
+    let tls = sre_agent::tls::from_env()
+        .await
+        .map_err(|error| anyhow::anyhow!("invalid TLS configuration: {error}"))?;
     let metrics = Arc::new(AgentMetrics::new());
     let query_api = Arc::new(
         QueryApiClient::new(&query_api_url, internal_auth_token.clone())?
@@ -57,14 +60,21 @@ async fn main() -> anyhow::Result<()> {
         metrics_auth_token,
         caches: Arc::new(Default::default()),
         admission: Arc::new(InvestigationAdmission::from_env(metrics.clone())),
-        metrics,
+        metrics: metrics.clone(),
     };
 
     let app = sre_agent::http::router(state);
 
     let listener = sre_agent::listen::bind(listen_address).await?;
-    tracing::info!("sre-agent listening on {}", listener.local_addr()?);
-    axum::serve(listener, app).await?;
+    tracing::info!(
+        tls = tls.is_some(),
+        "sre-agent listening on {}",
+        listener.local_addr()?
+    );
+    match tls {
+        Some(tls) => axum::serve(tls.listener(listener, metrics), app).await?,
+        None => axum::serve(listener, app).await?,
+    }
 
     Ok(())
 }

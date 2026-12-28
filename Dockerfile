@@ -12,7 +12,7 @@ RUN cargo build --locked --release --bin sre-agent
 
 # Minimal glibc runtime with CA certificates, without a shell or package manager.
 # Pin the multi-architecture index; Dependabot tracks updates to the latest tag.
-FROM cgr.dev/chainguard/glibc-dynamic:latest@sha256:b5a44dcc898ff8303843118ace1c0ff7be53b260915e3fae8a38112528de4c22
+FROM cgr.dev/chainguard/glibc-dynamic:latest@sha256:8d154854285799e1f29d173513103a977f92d5445dd67477cda6d81c63f6042d
 
 COPY --from=builder /app/target/release/sre-agent /usr/local/bin/sre-agent
 

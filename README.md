@@ -18,7 +18,7 @@ database and provider credentials.
 Set up a model provider and enable the agent for your tenant in
 **Settings → AI Agent** in the [frontend](https://github.com/RushObservability/frontend).
 Use the same internal token in query-api and the agent. The agent listens on
-port `8081` by default.
+`127.0.0.1:8081` by default. See [Listen address](#listen-address) to change it.
 
 ```bash
 export QUERY_API_URL=http://localhost:8080
@@ -33,6 +33,31 @@ For deployment with [helm-charts](https://github.com/RushObservability/helm-char
 and the full environment variable reference, see [Enabling the agent](https://rushobservability.com/docs/agent-enable).
 The amd64 and arm64 images use a Chainguard runtime and run as UID/GID `65532`.
 Give that user write access to any mounted repository cache.
+
+## Listen address
+
+By default, other machines cannot connect to the agent. Set
+`SRE_AGENT_LISTEN_ADDR` to accept network traffic:
+
+| `SRE_AGENT_LISTEN_ADDR` | Accepts |
+|---|---|
+| `127.0.0.1` or `localhost` | IPv4 clients on the same machine (default) |
+| `::1` | IPv6 clients on the same machine |
+| `0.0.0.0` | IPv4 clients on all interfaces |
+| `::` | IPv6 and IPv4 clients on all interfaces |
+| one interface address, such as `10.0.0.5` | clients that can reach that address |
+
+The value is one address without a port. Lists, and host names other than
+`localhost`, stop startup. Set the port with `SRE_AGENT_PORT`; an invalid port
+also stops startup. The agent ignores the `tcp://` value that Kubernetes puts in
+`SRE_AGENT_PORT` for a Service named `sre-agent`, and uses `8081`.
+
+The container image sets `SRE_AGENT_LISTEN_ADDR=::`, because published ports and
+Kubernetes probes cannot reach loopback in a container. If the host has no IPv6
+support, `::` accepts IPv4 clients only and the agent logs a warning. With
+`--network host` or Kubernetes `hostNetwork: true`, the container listens on all
+IPv4 and IPv6 interfaces of the host, so set a narrower address or check the
+firewall rules for both families.
 
 ## Investigation tools
 

@@ -18,6 +18,10 @@ COPY --from=builder /app/target/release/sre-agent /usr/local/bin/sre-agent
 
 USER 65532:65532
 
+# The program listens on loopback by default, which published ports and
+# Kubernetes probes cannot reach. `::` accepts IPv6 and IPv4 clients; the
+# container network and the published ports control the exposure.
+ENV SRE_AGENT_LISTEN_ADDR=::
 EXPOSE 8081
 
 CMD ["sre-agent"]

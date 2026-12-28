@@ -22,6 +22,8 @@ tower-http = { version = "0.7", features = ["cors", "trace"] }
 # Async runtime
 tokio = { version = "1", features = ["full"] }
 libc = "0.2"
+# Sets IPV6_V6ONLY on the listener (src/listen.rs); tokio has no API for it.
+socket2 = "0.6"
 tokio-stream = "0.1"
 futures-util = "0.3"
 

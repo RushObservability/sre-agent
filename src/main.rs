@@ -1,4 +1,3 @@
-use std::net::SocketAddr;
 use std::sync::Arc;
 use tracing_subscriber::EnvFilter;
 
@@ -40,6 +39,8 @@ async fn main() -> anyhow::Result<()> {
                 "QUERY_API_URL must be set; the SRE agent does not connect to ClickHouse directly"
             )
         })?;
+    let listen_address = sre_agent::listen::address_from_env()
+        .map_err(|error| anyhow::anyhow!("invalid listen configuration: {error}"))?;
     let metrics = Arc::new(AgentMetrics::new());
     let query_api = Arc::new(
         QueryApiClient::new(&query_api_url, internal_auth_token.clone())?
@@ -59,17 +60,10 @@ async fn main() -> anyhow::Result<()> {
         metrics,
     };
 
-    let port: u16 = std::env::var("SRE_AGENT_PORT")
-        .ok()
-        .and_then(|p| p.parse().ok())
-        .unwrap_or(8081);
-
     let app = sre_agent::http::router(state);
 
-    let addr = SocketAddr::from(([0, 0, 0, 0], port));
-    tracing::info!("sre-agent listening on {addr}");
-
-    let listener = tokio::net::TcpListener::bind(addr).await?;
+    let listener = sre_agent::listen::bind(listen_address).await?;
+    tracing::info!("sre-agent listening on {}", listener.local_addr()?);
     axum::serve(listener, app).await?;
 
     Ok(())

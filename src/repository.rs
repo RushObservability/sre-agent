@@ -229,7 +229,7 @@ fn prune_cache(cache_dir: &Path, preserve: &Path) -> Result<()> {
             snapshots.push((entry.metadata()?.modified()?, path));
         }
     }
-    snapshots.sort_by(|a, b| a.cmp(b));
+    snapshots.sort();
     let excess = snapshots.len().saturating_sub(MAX_CACHED_SNAPSHOTS - 1);
     for (_, path) in snapshots.into_iter().take(excess) {
         std::fs::remove_dir_all(path)?;

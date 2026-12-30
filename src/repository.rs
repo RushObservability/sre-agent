@@ -26,6 +26,7 @@ const MAX_EXPANDED_BYTES: u64 = 250 * 1024 * 1024;
 const MAX_FILE_BYTES: u64 = 5 * 1024 * 1024;
 const MAX_FILES: usize = 25_000;
 const CACHE_TTL: Duration = Duration::from_secs(15 * 60);
+const MAX_CACHED_SNAPSHOTS: usize = 4;
 const REPOSITORY_POLICY_ENV: &str = "SRE_AGENT_GITHUB_REPOSITORY_POLICY";
 
 static DOWNLOAD_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
@@ -200,6 +201,40 @@ fn cache_is_fresh(path: &Path) -> bool {
         .and_then(|modified| modified.elapsed().map_err(std::io::Error::other))
         .map(|age| age < CACHE_TTL)
         .unwrap_or(false)
+}
+
+fn prune_cache(cache_dir: &Path, preserve: &Path) -> Result<()> {
+    let mut snapshots = Vec::new();
+    for entry in std::fs::read_dir(cache_dir)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if name.starts_with(".download-") && entry.file_type()?.is_dir() {
+            if !cache_is_fresh(&entry.path()) {
+                std::fs::remove_dir_all(entry.path())?;
+            }
+            continue;
+        }
+        if name.len() != 32
+            || !name.bytes().all(|byte| byte.is_ascii_hexdigit())
+            || !entry.file_type()?.is_dir()
+            || entry.path() == preserve
+        {
+            continue;
+        }
+        let path = entry.path();
+        if !cache_is_fresh(&path) {
+            std::fs::remove_dir_all(path)?;
+        } else {
+            snapshots.push((entry.metadata()?.modified()?, path));
+        }
+    }
+    snapshots.sort_by(|a, b| a.cmp(b));
+    let excess = snapshots.len().saturating_sub(MAX_CACHED_SNAPSHOTS - 1);
+    for (_, path) in snapshots.into_iter().take(excess) {
+        std::fs::remove_dir_all(path)?;
+    }
+    Ok(())
 }
 
 fn safe_relative_path(path: &Path) -> Result<PathBuf> {
@@ -501,6 +536,9 @@ pub async fn ensure_snapshot(
         });
     }
     tokio::fs::create_dir_all(&config.cache_dir).await?;
+    let cache_dir = config.cache_dir.clone();
+    let preserve = destination.clone();
+    tokio::task::spawn_blocking(move || prune_cache(&cache_dir, &preserve)).await??;
     let temporary = config
         .cache_dir
         .join(format!(".download-{}", uuid::Uuid::new_v4()));
@@ -744,5 +782,20 @@ mod tests {
         );
         assert!(!destination.join("src/escape").exists());
         std::fs::remove_dir_all(destination).unwrap();
+    }
+
+    #[test]
+    fn cache_pruning_keeps_room_for_one_new_snapshot() {
+        let cache =
+            std::env::temp_dir().join(format!("rush-repo-cache-test-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&cache).unwrap();
+        for index in 0..5 {
+            std::fs::create_dir(cache.join(format!("{index:032x}"))).unwrap();
+        }
+        let incoming = cache.join("incoming");
+        prune_cache(&cache, &incoming).unwrap();
+        let count = std::fs::read_dir(&cache).unwrap().count();
+        assert_eq!(count, MAX_CACHED_SNAPSHOTS - 1);
+        std::fs::remove_dir_all(cache).unwrap();
     }
 }

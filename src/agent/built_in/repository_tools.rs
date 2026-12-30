@@ -201,23 +201,24 @@ fn read_text_file(path: &Path, max_bytes: u64) -> Result<String> {
     Ok(crate::agent::redact::text(&text))
 }
 
-/// Audit sensitive source reads through query-api's tamper-evident audit log.
-/// This is intentionally fire-and-forget so an unavailable audit sink cannot
-/// stall an investigation; failures are still emitted to the agent log.
-fn audit_access(ctx: &ToolContext, link: &ServiceLink, action: &'static str, path: &str) {
-    let api = ctx.state.query_api.clone();
-    let tenant_id = ctx.tenant_id.clone();
-    let service_name = link.service_name.clone();
-    let repository = link.github_repo.clone();
-    let path = path.to_string();
-    tokio::spawn(async move {
-        let result = api
-            .audit_repository_access(&tenant_id, &service_name, &repository, action, &path)
-            .await;
-        if let Err(error) = result {
-            tracing::warn!(%error, "failed to submit repository access audit event");
-        }
-    });
+/// Keep source content out of tool results unless query-api confirms its audit entry.
+async fn audit_access(
+    ctx: &ToolContext,
+    link: &ServiceLink,
+    action: &'static str,
+    path: &str,
+) -> Result<()> {
+    ctx.state
+        .query_api
+        .audit_repository_access(
+            &ctx.tenant_id,
+            &link.service_name,
+            &link.github_repo,
+            action,
+            path,
+        )
+        .await
+        .context("repository access audit unavailable")
 }
 
 impl ListRepositoryFiles {
@@ -262,7 +263,7 @@ impl ListRepositoryFiles {
             Ok(paths)
         })
         .await??;
-        audit_access(ctx, &link, "list", requested_path);
+        audit_access(ctx, &link, "list", requested_path).await?;
         Ok(format!(
             "{}\nFiles{}:\n{}",
             repository_header(&link, &revision),
@@ -361,7 +362,7 @@ impl SearchRepository {
             Ok(results)
         })
         .await??;
-        audit_access(ctx, &link, "search", requested_path);
+        audit_access(ctx, &link, "search", requested_path).await?;
         Ok(format!(
             "{}\nLiteral matches for {:?}{}:\n{}",
             repository_header(&link, &revision),
@@ -443,7 +444,7 @@ impl ReadRepositoryFile {
             Ok(output)
         })
         .await??;
-        audit_access(ctx, &link, "read", requested_path);
+        audit_access(ctx, &link, "read", requested_path).await?;
         Ok(format!(
             "{}\nFile: {} (lines {}-{})\n{}",
             repository_header(&link, &revision),
@@ -695,7 +696,7 @@ impl ListChanges {
             head_sha,
         )
         .await?;
-        audit_access(ctx, &link, "compare", &format!("{base_sha}...{head_sha}"));
+        audit_access(ctx, &link, "compare", &format!("{base_sha}...{head_sha}")).await?;
         Ok(format_changes(&link, head, base, &comparison))
     }
 }
@@ -767,6 +768,38 @@ mod tests {
             root_path: String::new(),
             updated_at: String::new(),
         }
+    }
+
+    #[tokio::test]
+    async fn repository_content_requires_audit_confirmation() {
+        let metrics = std::sync::Arc::new(crate::metrics::AgentMetrics::new());
+        let ctx = ToolContext {
+            state: crate::AppState {
+                query_api: std::sync::Arc::new(
+                    crate::query_api::QueryApiClient::new_disconnected_for_tests(),
+                ),
+                internal_auth_token: "test-internal-token".into(),
+                metrics_auth_token: None,
+                caches: std::sync::Arc::new(Default::default()),
+                admission: std::sync::Arc::new(crate::state::InvestigationAdmission::new(
+                    4,
+                    16,
+                    metrics.clone(),
+                )),
+                metrics,
+            },
+            skill_store: std::sync::Arc::new(crate::agent::skill_store::SkillStore::empty()),
+            tenant_id: "tenant-a".into(),
+            scopes: vec!["code".into()],
+        };
+        let error = audit_access(&ctx, &link(), "read", "src/main.rs")
+            .await
+            .unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("repository access audit unavailable")
+        );
     }
 
     #[test]

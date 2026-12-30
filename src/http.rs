@@ -628,15 +628,15 @@ async fn investigate_admitted(
             }));
         }
 
-        // Inject restored working memory as a SEPARATE system message at the
+        // Inject restored working memory as a separate lower-trust message at the
         // end of the restored history, just before the new user message. The
         // memory block changes every turn; keeping it at the tail leaves the
         // original system prompt + history prefix byte-identical across turns
         // so the provider's prompt cache keeps hitting.
         if let Some(ref mem) = restored_memory {
             let mem_msg = serde_json::json!({
-                "role": "system",
-                "content": mem.to_prompt_block(),
+                "role": "user",
+                "content": mem.to_untrusted_prompt_block(),
             });
             let is_trailing_user = msgs
                 .last()

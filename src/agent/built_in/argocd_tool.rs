@@ -187,11 +187,7 @@ async fn inspect(
     out.push('\n');
     out.push_str(&format!(
         "Sync: {sync_status} (revision: {})\n",
-        if sync_revision.len() > 8 {
-            &sync_revision[..8]
-        } else {
-            sync_revision
-        }
+        crate::agent::memory::truncate_at_char_boundary(sync_revision, 8)
     ));
     out.push_str(&format!("Source: {repo} / {path}"));
     if !chart.is_empty() {
@@ -251,7 +247,7 @@ async fn inspect(
         ));
         for h in &recent_history {
             let rev = h.get("revision").and_then(|v| v.as_str()).unwrap_or("?");
-            let short_rev = if rev.len() > 8 { &rev[..8] } else { rev };
+            let short_rev = crate::agent::memory::truncate_at_char_boundary(rev, 8);
             let deployed = h.get("deployedAt").and_then(|v| v.as_str()).unwrap_or("?");
             let src = h
                 .pointer("/source/repoURL")
@@ -339,6 +335,21 @@ mod tests {
             *requests.lock().unwrap(),
             ["GET /apis/argoproj.io/v1alpha1/namespaces/argocd/applications/web"]
         );
+    }
+
+    #[tokio::test]
+    async fn unicode_revision_does_not_panic() {
+        let mut app = application();
+        app["status"]["sync"] = json!({"status":"Synced","revision":format!("{}é", "a".repeat(7))});
+        let (client, _) = client(200, app);
+        let result = inspect(
+            json!({"name":"web"}),
+            policy("argocd", Some(NAMESPACES)),
+            async { Ok(client) },
+        )
+        .await
+        .unwrap();
+        assert!(result.contains("revision: aaaaaaa"));
     }
 
     #[tokio::test]

@@ -486,7 +486,7 @@ impl Tool for KubeEvents {
             if !msg.is_empty() {
                 out.push_str(&format!(
                     " — {}",
-                    if msg.len() > 200 { &msg[..200] } else { msg }
+                    crate::agent::memory::truncate_at_char_boundary(msg, 200)
                 ));
             }
             if !last.is_empty() {
@@ -676,7 +676,7 @@ fn format_pod(data: &Value, out: &mut String) {
                 if !msg.is_empty() {
                     out.push_str(&format!(
                         " — {}",
-                        if msg.len() > 300 { &msg[..300] } else { msg }
+                        crate::agent::memory::truncate_at_char_boundary(msg, 300)
                     ));
                 }
                 out.push('\n');
@@ -799,7 +799,7 @@ fn format_generic(data: &Value, out: &mut String) {
                 if !msg.is_empty() {
                     out.push_str(&format!(
                         ": {}",
-                        if msg.len() > 200 { &msg[..200] } else { msg }
+                        crate::agent::memory::truncate_at_char_boundary(msg, 200)
                     ));
                 }
                 out.push('\n');
@@ -866,5 +866,15 @@ mod tests {
     #[test]
     fn extract_age_is_empty_without_a_creation_timestamp() {
         assert_eq!(extract_age(&kube::api::ObjectMeta::default()), "");
+    }
+
+    #[test]
+    fn condition_message_truncates_at_a_utf8_boundary() {
+        let message = format!("{}é", "a".repeat(199));
+        let data = serde_json::json!({"status": {"conditions": [{"type": "Ready", "status": "False", "message": message}]}});
+        let mut output = String::new();
+        format_generic(&data, &mut output);
+        assert!(output.contains(&"a".repeat(199)));
+        assert!(!output.contains('é'));
     }
 }

@@ -16,6 +16,7 @@ fn sensitive_key(key: &str) -> bool {
         "password",
         "passwd",
         "secret",
+        "secretkey",
         "token",
         "apikey",
         "authorization",
@@ -67,8 +68,8 @@ pub fn text(input: &str) -> String {
             r#"(?i)\b(?:authorization|proxy-authorization)\s*["']?\s*[:=]\s*["']?[^\r\n"',}]+"#,
             r#"(?i)\b(?:bearer|basic)\s+[a-z0-9._~+/=-]+"#,
             r#"(?i)\b[a-z][a-z0-9+.-]*://[^\s/@]+(?::[^\s/@]*)?@"#,
-            r#"(?i)\b[\w.-]*(?:password|passwd|secret|token|api[_-]?key|private[_-]?key|credential|access[_-]?key|cookie)\b["']?\s*[:=]\s*(?:"[^"\r\n]*"|'[^'\r\n]*'|[^\s,;}]+)"#,
-            r"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b|\bgh[pousr]_[A-Za-z0-9_]{20,}\b|\bgithub_pat_[A-Za-z0-9_]{20,}\b|\bsk-[A-Za-z0-9_-]{20,}\b|\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b",
+            r#"(?i)\b[\w.-]*(?:password|passwd|secret[_-]?key|secret|token|api[_-]?key|private[_-]?key|credential|access[_-]?key|cookie)\b["']?\s*[:=]\s*(?:"[^"\r\n]*"|'[^'\r\n]*'|[^\s,;}]+)"#,
+            r"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b|\bgh[pousr]_[A-Za-z0-9_]{20,}\b|\bgithub_pat_[A-Za-z0-9_]{20,}\b|\bsk-[A-Za-z0-9_-]{20,}\b|\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}\b|\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b",
         ].into_iter().map(|pattern| Regex::new(pattern).expect("valid redaction pattern")).collect()
     });
     patterns.iter().fold(input.to_string(), |output, pattern| {
@@ -113,6 +114,17 @@ mod tests {
         assert_eq!(
             text("Found 12 logs: latency=42ms"),
             "Found 12 logs: latency=42ms"
+        );
+    }
+
+    #[test]
+    fn stripe_style_secret_keys_are_removed_from_text_and_json() {
+        let secret = "sk_live_SYNTHETICEXAMPLE123456";
+        assert!(!text(&format!("STRIPE_SECRET_KEY={secret}")).contains(secret));
+        assert!(!text(&format!("log contained {secret}")).contains(secret));
+        assert_eq!(
+            value(&json!({"STRIPE_SECRET_KEY": secret}))["STRIPE_SECRET_KEY"],
+            REDACTED
         );
     }
 }

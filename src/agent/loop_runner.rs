@@ -1249,7 +1249,7 @@ async fn run_inner(
         }));
         let mut transient_messages = 1usize;
 
-        // Inject working memory as a TRANSIENT system message if we have facts
+        // Inject working memory as a transient, lower-trust message if we have facts
         // to share. This is a fresh view each iteration — it's pushed onto the
         // live transcript only for the duration of the request and popped
         // right after, so it never persists in the durable transcript (and we
@@ -1259,8 +1259,8 @@ async fn run_inner(
             || !memory.ruled_out.is_empty();
         if injected_memory {
             messages.push(serde_json::json!({
-                "role": "system",
-                "content": memory.to_prompt_block(),
+                "role": "user",
+                "content": memory.to_untrusted_prompt_block(),
             }));
             transient_messages += 1;
         }

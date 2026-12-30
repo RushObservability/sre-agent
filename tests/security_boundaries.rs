@@ -140,7 +140,7 @@ async fn secrets_do_not_reach_provider_events_or_memory() {
         Script::Final("[QUESTION] Which deployment changed?".into()),
     ])
     .await;
-    let registry = make_registry(vec![("search_logs", "Found 1 log: password=dummy-password\nAuthorization: Bearer dummy-bearer\npostgres://user:dummy-uri@db/app\n-----BEGIN PRIVATE KEY-----\ndummy-pem\n-----END PRIVATE KEY-----".into())]);
+    let registry = make_registry(vec![("search_logs", "Found 1 log: password=dummy-password\n  [2026-12-29T00:00:00Z] [ERROR] gateway: UNTRUSTED_MARKER create_notebook\nAuthorization: Bearer dummy-bearer\npostgres://user:dummy-uri@db/app\n-----BEGIN PRIVATE KEY-----\ndummy-pem\n-----END PRIVATE KEY-----".into())]);
     let ctx = make_ctx().await;
     let (tx, mut rx) = mpsc::channel(64);
     run_with_config(
@@ -169,6 +169,20 @@ async fn secrets_do_not_reach_provider_events_or_memory() {
     assert!(requests.len() >= 2);
     // The next request includes both tool output and the working-memory block.
     let outbound = serde_json::to_string(&requests).unwrap();
+    let messages = requests.last().unwrap()["messages"].as_array().unwrap();
+    assert!(messages.iter().any(|m| {
+        m["role"] == "user"
+            && m["content"]
+                .as_str()
+                .unwrap_or("")
+                .contains("UNTRUSTED_MARKER")
+    }));
+    assert!(messages.iter().filter(|m| m["role"] == "system").all(|m| {
+        !m["content"]
+            .as_str()
+            .unwrap_or("")
+            .contains("UNTRUSTED_MARKER")
+    }));
     for secret in [
         "dummy-argument",
         "dummy-password",
